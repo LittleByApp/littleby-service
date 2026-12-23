@@ -24,3 +24,6 @@ Repository interfaces and MongoDB implementations, with in-memory fakes in `memo
 - `auth-failure-repo.go` (`IAuthFailureRepo`): `authFailures` (`_id` = hash of the email, `count`, `expiresAt`), TTL at `expiresAt`. `Add` is one pipeline update, so a window that has ended but not yet been removed by the TTL monitor restarts at 1; `Get` also checks `expiresAt`. It holds no email, so account erase doesn't need it.
 - Entity documents store `seqAt` (when the seq was taken, right after `nextSeq`). `Pull` relies on every lower seq having been taken before it.
 - Deleting a chat hard-deletes its messages and keeps a title-less tombstone; a TTL index on `chatSessions.deletedAt` removes it after `constants.DeletedChatRetention` (7 days).
+- `block-repo.go` (`IBlockRepo`): `blocks` (`_id` = server UUID, unique `{blockerId, blockedId}`). `Between` answers for either direction.
+- `report-repo.go` (`IReportRepo`): `contentReports`, TTL on `expiresAt` (`ReportRetention`, 90 days), written once and then only edited by hand (`docs/moderation-runbook.md`).
+- `EraseUser` removes blocks and reports where the user is on either side.

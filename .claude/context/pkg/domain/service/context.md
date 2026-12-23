@@ -27,12 +27,13 @@
 | `IHealthService` | [health-service.md](health-service.md) | `drivers.IPinger` |
 | `IAssistantService` | [assistant-service.md](assistant-service.md) | `assistantCommands`, `assistantUsage`, `config.AssistantConfig` |
 | `IChatService` | [chat-service.md](chat-service.md) | chat sessions, chat messages, `config.ChatConfig` |
-| `IConnectionService` | [connection-service.md](connection-service.md) | users, connections, DMs, cheers and challenges (unfriend deletes all three), Stats, `config.PublicBaseURL` |
+| `IConnectionService` | [connection-service.md](connection-service.md) | users, connections, blocks, DMs, cheers and challenges (unfriend and block delete all three), Stats, `config.PublicBaseURL` |
+| `IReportService` | [report-service.md](report-service.md) | reports, users, connections, blocks, DMs, chat messages, commands, mailer, `config.SupportEmail` |
 | `IDMService` | [dm-service.md](dm-service.md) | users (incl. `pushTokens`), connections, DMs, `drivers.IPushSender` |
 | `ICheerService` | [cheer-service.md](cheer-service.md) | users (incl. `pushTokens`), connections, cheers, `drivers.IPushSender` |
 | `IChallengeService` | [challenge-service.md](challenge-service.md) | users (incl. `pushTokens`), connections, challenges, Stats (habit lookup and progress), `drivers.IPushSender` |
 
-Shared helpers: [entity-writer.md](entity-writer.md); `friend-helper.go` holds `acceptedFriend` (the friends-only gate for DMs, cheers and challenges), `pushToUser` (send to every device, drop tokens Expo reports gone, never fail the caller) and `utcDayStart` (daily caps).
+Shared helpers: [entity-writer.md](entity-writer.md); `friend-helper.go` holds `acceptedFriend` (the friends-only gate for DMs, cheers and challenges), `requireSocial` (refuses a suspended account anything that reaches another user; leaving, declining, blocking and reporting stay allowed), `pushToUser` (send to every device, drop tokens Expo reports gone, never fail the caller) and `utcDayStart` (daily caps).
 
 ## Related
 `_shared/security-invariants.md`, `_shared/privacy-invariants.md`

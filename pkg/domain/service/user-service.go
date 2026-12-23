@@ -28,6 +28,8 @@ type IUserService interface {
 	DeleteMe(ctx context.Context, actor *bo.Actor) (*response.DeletionScheduledResponse, apperrors.IHttpError)
 	// RestoreMe cancels a scheduled deletion while the grace period lasts.
 	RestoreMe(ctx context.Context, actor *bo.Actor) (*response.UserResponse, apperrors.IHttpError)
+	// AcceptTerms records that the caller confirmed the minimum age and accepted the terms; the first time wins.
+	AcceptTerms(ctx context.Context, actor *bo.Actor) (*response.UserResponse, apperrors.IHttpError)
 	// PurgeDue erases every account whose grace period has ended and returns how many were erased. For an owner
 	// that includes the whole space, so any viewers lose access to it.
 	PurgeDue(ctx context.Context) (int, apperrors.IHttpError)
@@ -114,6 +116,19 @@ func (s *userService) SetPhone(ctx context.Context, actor *bo.Actor, phone strin
 			return nil, taken
 		}
 		return nil, internalErr(s.log, ctx, "profile save failed", err)
+	}
+	r := buildUserResponse(ctx, s.users, s.memberships, &u, actor.Membership)
+	return &r, nil
+}
+
+func (s *userService) AcceptTerms(ctx context.Context, actor *bo.Actor) (*response.UserResponse, apperrors.IHttpError) {
+	u := *actor.User
+	if u.TermsAcceptedAt == nil {
+		now := s.clock.Now().UTC()
+		u.TermsAcceptedAt, u.UpdatedAt = &now, now
+		if err := s.users.Save(ctx, &u); err != nil {
+			return nil, internalErr(s.log, ctx, "terms: save failed", err)
+		}
 	}
 	r := buildUserResponse(ctx, s.users, s.memberships, &u, actor.Membership)
 	return &r, nil

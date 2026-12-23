@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
@@ -46,6 +47,12 @@ type IConnectionService interface {
 	Profile(ctx context.Context, actor *bo.Actor, userID string) (*response.PublicProfileResponse, apperrors.IHttpError)
 	// Activity returns a friend's (or the caller's own) year of daily progress and today's habits; 404 for anyone else.
 	Activity(ctx context.Context, actor *bo.Actor, userID string) (*response.ProfileActivityResponse, apperrors.IHttpError)
+	// Block ends any connection with userID and stops them reaching the caller again; 404 unless the two have a
+	// connection of any status, so ids can't be probed. Blocking again is fine. They are never told.
+	Block(ctx context.Context, actor *bo.Actor, userID string) apperrors.IHttpError
+	// Unblock doesn't restore the friendship.
+	Unblock(ctx context.Context, actor *bo.Actor, userID string) apperrors.IHttpError
+	Blocks(ctx context.Context, actor *bo.Actor) (*response.BlocksResponse, apperrors.IHttpError)
 	// PublicCard is what the signed-out web page may show for a link; false for an unknown, reset or deleted link.
 	PublicCard(ctx context.Context, code string) (*bo.PublicCard, bool)
 }
@@ -58,15 +65,16 @@ type connectionService struct {
 	dms         mongorepo.IDirectMessageRepo
 	cheers      mongorepo.ICheerRepo
 	challenges  mongorepo.IChallengeRepo
+	blocks      mongorepo.IBlockRepo
 	stats       IStatsService
 	clock       clock.Clock
 }
 
 func NewConnectionService(log logger.ILogger, cfg *config.Store, users mongorepo.IUserRepo, connections mongorepo.IConnectionRepo,
-	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, challenges mongorepo.IChallengeRepo, stats IStatsService,
-	clk clock.Clock) IConnectionService {
+	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, challenges mongorepo.IChallengeRepo, blocks mongorepo.IBlockRepo,
+	stats IStatsService, clk clock.Clock) IConnectionService {
 	return &connectionService{log: log, cfg: cfg, users: users, connections: connections, dms: dms, cheers: cheers, challenges: challenges,
-		stats: stats, clock: clk}
+		blocks: blocks, stats: stats, clock: clk}
 }
 
 const linkAlphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -143,13 +151,25 @@ func (s *connectionService) byLink(ctx context.Context, code string) (*dao.User,
 		return nil, errNoProfile
 	}
 	u, err := s.users.ByLinkCode(ctx, code)
-	if apperrors.IsNotFound(err) || (err == nil && u.PendingDeletion()) {
+	if apperrors.IsNotFound(err) || (err == nil && u.Hidden()) {
 		return nil, errNoProfile
 	}
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "profile link lookup failed", err)
 	}
 	return u, nil
+}
+
+// notBlocked is errNoProfile when either user has blocked the other, the same answer as for a link that doesn't work.
+func (s *connectionService) notBlocked(ctx context.Context, a, b string) apperrors.IHttpError {
+	blocked, err := s.blocks.Between(ctx, a, b)
+	if err != nil {
+		return internalErr(s.log, ctx, "block lookup failed", err)
+	}
+	if blocked {
+		return errNoProfile
+	}
+	return nil
 }
 
 // pair returns the live connection between the two users, or nil; an expired decline marker counts as none.
@@ -222,6 +242,9 @@ func (s *connectionService) ProfileByLink(ctx context.Context, actor *bo.Actor, 
 	if target.ID == actor.User.ID {
 		return s.byLinkResponse(ctx, actor.User.ID, target, nil)
 	}
+	if herr := s.notBlocked(ctx, actor.User.ID, target.ID); herr != nil {
+		return nil, herr
+	}
 	c, err := s.pair(ctx, actor.User.ID, target.ID)
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "connection lookup failed", err)
@@ -230,6 +253,9 @@ func (s *connectionService) ProfileByLink(ctx context.Context, actor *bo.Actor, 
 }
 
 func (s *connectionService) SendRequest(ctx context.Context, actor *bo.Actor, req *request.SendConnectionReq) (*response.ProfileByLinkResponse, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, herr
+	}
 	me := actor.User.ID
 	target, herr := s.byLink(ctx, req.Code)
 	if herr != nil {
@@ -237,6 +263,9 @@ func (s *connectionService) SendRequest(ctx context.Context, actor *bo.Actor, re
 	}
 	if target.ID == me {
 		return nil, apperrors.BadRequestError("this is your own link")
+	}
+	if herr := s.notBlocked(ctx, me, target.ID); herr != nil {
+		return nil, herr
 	}
 	now := s.clock.Now().UTC()
 	c, err := s.pair(ctx, me, target.ID)
@@ -283,7 +312,7 @@ func (s *connectionService) accept(ctx context.Context, me string, other *dao.Us
 	return s.byLinkResponse(ctx, me, other, c)
 }
 
-// liveUser loads the other side of a connection; false when that account is gone or pending deletion.
+// liveUser loads the other side of a connection; false when that account is gone, pending deletion or suspended.
 func (s *connectionService) liveUser(ctx context.Context, id string) (*dao.User, bool, error) {
 	u, err := s.users.ByID(ctx, id)
 	if apperrors.IsNotFound(err) {
@@ -292,7 +321,7 @@ func (s *connectionService) liveUser(ctx context.Context, id string) (*dao.User,
 	if err != nil {
 		return nil, false, err
 	}
-	return u, !u.PendingDeletion(), nil
+	return u, !u.Hidden(), nil
 }
 
 func (s *connectionService) List(ctx context.Context, actor *bo.Actor) (*response.ConnectionsResponse, apperrors.IHttpError) {
@@ -328,6 +357,9 @@ func (s *connectionService) List(ctx context.Context, actor *bo.Actor) (*respons
 }
 
 func (s *connectionService) Accept(ctx context.Context, actor *bo.Actor, id string) (*response.ConnectionResponse, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, herr
+	}
 	me := actor.User.ID
 	c, err := s.connections.ByID(ctx, id)
 	if apperrors.IsNotFound(err) || (err == nil && (c.AddresseeID != me || c.Status != dao.ConnectionPending)) {
@@ -335,6 +367,9 @@ func (s *connectionService) Accept(ctx context.Context, actor *bo.Actor, id stri
 	}
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "connection lookup failed", err)
+	}
+	if herr := s.notBlocked(ctx, me, c.RequesterID); herr != nil {
+		return nil, herr
 	}
 	other, ok, err := s.liveUser(ctx, c.RequesterID)
 	if err != nil {
@@ -382,25 +417,85 @@ func (s *connectionService) Remove(ctx context.Context, actor *bo.Actor, id stri
 	if !allowed {
 		return notFound
 	}
-	// Unfriending deletes the chat, cheers and challenges for both. They go first, so a failure leaves them friends and a retry
-	// finishes it.
-	if c.Status == dao.ConnectionAccepted {
-		if err := s.dms.DeletePair(ctx, c.PairKey); err != nil {
-			return internalErr(s.log, ctx, "chat delete failed", err)
-		}
-		if err := s.cheers.DeletePair(ctx, c.PairKey); err != nil {
-			return internalErr(s.log, ctx, "cheers delete failed", err)
-		}
-		if err := s.challenges.DeletePair(ctx, c.PairKey); err != nil {
-			return internalErr(s.log, ctx, "challenges delete failed", err)
-		}
-	}
-	if err := s.connections.Delete(ctx, id, me); apperrors.IsNotFound(err) {
+	if err := s.disconnect(ctx, me, c); apperrors.IsNotFound(err) {
 		return notFound
 	} else if err != nil {
 		return internalErr(s.log, ctx, "connection delete failed", err)
 	}
 	return nil
+}
+
+// disconnect deletes c and, for friends, the chat, cheers and challenges of both. Those go first, so a failure leaves
+// them connected and a retry finishes it.
+func (s *connectionService) disconnect(ctx context.Context, me string, c *dao.Connection) error {
+	if c.Status == dao.ConnectionAccepted {
+		if err := s.dms.DeletePair(ctx, c.PairKey); err != nil {
+			return fmt.Errorf("chat: %w", err)
+		}
+		if err := s.cheers.DeletePair(ctx, c.PairKey); err != nil {
+			return fmt.Errorf("cheers: %w", err)
+		}
+		if err := s.challenges.DeletePair(ctx, c.PairKey); err != nil {
+			return fmt.Errorf("challenges: %w", err)
+		}
+	}
+	return s.connections.Delete(ctx, c.ID, me)
+}
+
+func (s *connectionService) Block(ctx context.Context, actor *bo.Actor, userID string) apperrors.IHttpError {
+	me := actor.User.ID
+	if userID == me {
+		return errNoProfile
+	}
+	c, err := s.pair(ctx, me, userID)
+	if err != nil {
+		return internalErr(s.log, ctx, "connection lookup failed", err)
+	}
+	if c == nil {
+		blocked, err := s.blocks.Exists(ctx, me, userID)
+		if err != nil {
+			return internalErr(s.log, ctx, "block lookup failed", err)
+		}
+		if !blocked {
+			return errNoProfile
+		}
+		return nil
+	}
+	// The block is saved before the connection goes, so there is no moment when they could ask again.
+	if err := s.blocks.Create(ctx, &dao.Block{ID: uuid.NewString(), BlockerID: me, BlockedID: userID, CreatedAt: s.clock.Now().UTC()}); err != nil {
+		return internalErr(s.log, ctx, "block save failed", err)
+	}
+	if err := s.disconnect(ctx, me, c); err != nil && !apperrors.IsNotFound(err) {
+		return internalErr(s.log, ctx, "block: connection delete failed", err)
+	}
+	return nil
+}
+
+func (s *connectionService) Unblock(ctx context.Context, actor *bo.Actor, userID string) apperrors.IHttpError {
+	if err := s.blocks.Delete(ctx, actor.User.ID, userID); err != nil {
+		return internalErr(s.log, ctx, "unblock failed", err)
+	}
+	return nil
+}
+
+func (s *connectionService) Blocks(ctx context.Context, actor *bo.Actor) (*response.BlocksResponse, apperrors.IHttpError) {
+	list, err := s.blocks.List(ctx, actor.User.ID, constants.MaxConnectionsListed)
+	if err != nil {
+		return nil, internalErr(s.log, ctx, "block list failed", err)
+	}
+	out := &response.BlocksResponse{Items: []response.BlockResponse{}}
+	for i := range list {
+		// Hidden accounts stay listed: they can come back, and the caller must be able to manage the block.
+		u, err := s.users.ByID(ctx, list[i].BlockedID)
+		if apperrors.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, internalErr(s.log, ctx, "block list: user lookup failed", err)
+		}
+		out.Items = append(out.Items, response.BlockResponse{Profile: helpers.PublicProfileResponse(u, nil), BlockedAt: list[i].CreatedAt})
+	}
+	return out, nil
 }
 
 // friendOrSelf is userID's account when it is the caller or one of their friends, and errNoProfile otherwise.

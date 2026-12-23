@@ -3,6 +3,7 @@ package smtp
 import (
 	"fmt"
 	"html"
+	"strings"
 )
 
 // Palette of the email design.
@@ -104,8 +105,18 @@ func AccountEmail(kind AccountKind, deleteOn string) (subject, text, htmlBody st
 	return subject, text, layout(html.EscapeString(subject), content)
 }
 
+// ReportEmail tells support that a report is waiting. It names only the kind, reason and id: never add the reported
+// text, the note or either user, which stay in MongoDB.
+func ReportEmail(kind, reason, id, at string) (subject, text, htmlBody string) {
+	subject = "New LittleBy report: " + strings.ReplaceAll(kind+" / "+reason, "_", " ")
+	text = fmt.Sprintf("A LittleBy user sent a report.\n\nWhat: %s\nReason: %s\nReceived: %s\nReport id: %s\n\n"+
+		"Open it in MongoDB: contentReports, _id = %s. Steps are in docs/moderation-runbook.md.\n", kind, reason, at, id, id)
+	return subject, text, `<pre style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;white-space:pre-wrap;">` +
+		html.EscapeString(text) + `</pre>`
+}
+
 // layout wraps a template's rows in the shared LittleBy frame: gradient page, logo header, white card, safety
-// note and footer. Every email should use it. Tables and inline CSS only, because mail clients strip <style> blocks
+// note and footer. Every email to a user should use it. Tables and inline CSS only, because mail clients strip <style> blocks
 // and ignore modern layout. No images, because clients list inline ones as attachments and block remote ones, so
 // the logo is an emoji. title and content must already be HTML-escaped.
 func layout(title, content string) string {

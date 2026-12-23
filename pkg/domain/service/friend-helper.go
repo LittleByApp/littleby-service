@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/bo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/drivers"
 	apperrors "github.com/BloomHealthApp/bloom-health-service/pkg/errors"
@@ -13,7 +14,7 @@ import (
 )
 
 // acceptedFriend is friendID's account and the pair key when they are me's accepted friend. ok is false for anyone
-// else (yourself, an unknown id, a stranger, a pending request, an account pending deletion), so callers can answer
+// else (yourself, an unknown id, a stranger, a pending request, an account pending deletion or suspended), so callers can answer
 // all of them with the same 404.
 func acceptedFriend(ctx context.Context, users mongorepo.IUserRepo, connections mongorepo.IConnectionRepo, me, friendID string) (
 	friend *dao.User, pairKey string, ok bool, err error) {
@@ -37,10 +38,19 @@ func acceptedFriend(ctx context.Context, users mongorepo.IUserRepo, connections 
 	if err != nil {
 		return nil, "", false, err
 	}
-	if u.PendingDeletion() {
+	if u.Hidden() {
 		return nil, "", false, nil
 	}
 	return u, c.PairKey, true, nil
+}
+
+// requireSocial refuses a suspended account anything that reaches another user. Leaving, declining, blocking and
+// reporting stay allowed.
+func requireSocial(actor *bo.Actor) apperrors.IHttpError {
+	if actor.User.Suspended() {
+		return apperrors.AccountSuspendedError()
+	}
+	return nil
 }
 
 // firstName is the first word of u's display name, for push text.

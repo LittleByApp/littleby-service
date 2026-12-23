@@ -34,3 +34,5 @@ Passwordless sign-up and sign-in by emailed code or Google ID token, JWT access 
 
 ## Related
 [provision-service.md](provision-service.md), `_shared/security-invariants.md`, [auth API](../../application/httpserver/v1/public-router/auth.md)
+
+`acceptTerms` on a sign-up travels on the OTP challenge (`PendingTerms`), like the pending name and phone, because nothing is written to `users` before the code is verified. See [user-service.md](user-service.md).

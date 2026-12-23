@@ -21,3 +21,6 @@ Reads and updates the caller's own profile. `buildUserResponse` looks up the spa
 
 ## Related
 [me API](../../application/httpserver/v1/public-router/me.md)
+
+- `AcceptTerms` keeps the first date. A sign-up with `acceptTerms` stores it on the OTP challenge and `VerifyOTP` writes it after `EnsureAccount`; if that save fails the sign-up still succeeds and the app asks again.
+- `suspendedAt` is set by hand. `IUserRepo.Save` replaces the whole document, so a profile save racing the edit can undo it.
