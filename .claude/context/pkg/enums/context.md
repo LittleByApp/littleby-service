@@ -11,3 +11,4 @@ Follow the existing shape: constants and `Values()` (used by the validation allo
 `chatstatus.Wire` maps the worker-only `running` to `pending` for clients.
 `cheerkind.PushBody` is the push text per kind; it names only the sender, because it shows on the lock screen.
 `challengestatus` has no `Values()`: statuses are only set by the server. `Open(s)` is pending or active (the per-user limit), and `Lengths()` is the allowed `days` (7, 30).
+`reportkind` and `reportreason` are shared with the app's report sheet; `chatMessages.safety` categories belong to the worker and have no enum here.

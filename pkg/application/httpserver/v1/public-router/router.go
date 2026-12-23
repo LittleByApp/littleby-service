@@ -27,6 +27,7 @@ func RegisterRoutes(v1 *gin.RouterGroup) {
 
 	authed := signedIn.Group("", middleware.RequireActiveAccount())
 	authed.PATCH("/me", HandlePatchMe)
+	authed.POST("/me/accept-terms", HandleAcceptTerms)
 	authed.POST("/me/phone/request", HandleRequestPhoneChange)
 	authed.POST("/me/phone/verify", HandleVerifyPhoneChange)
 	authed.GET("/settings", HandleGetSettings)
@@ -56,6 +57,12 @@ func RegisterRoutes(v1 *gin.RouterGroup) {
 	byLink := authed.Group("", middleware.LimitFriends())
 	byLink.GET("/profiles/by-link/:code", HandleGetProfileByLink)
 	byLink.POST("/connections", HandleSendConnectionRequest)
+
+	// Safety: any role. Only people the caller has a connection with can be blocked or reported (404 for anyone else).
+	authed.GET("/blocks", HandleListBlocks)
+	authed.PUT("/blocks/:userId", HandleBlockUser)
+	authed.DELETE("/blocks/:userId", HandleUnblockUser)
+	authed.POST("/reports", HandleCreateReport)
 
 	// Messages between friends: any role, friends only (404 for anyone else).
 	authed.GET("/dm/threads", HandleListDMThreads)

@@ -24,6 +24,8 @@ type accountRepo struct {
 	challenges     *challengeRepo
 	assistantUsage *assistantUsageRepo
 	commands       *assistantCommandRepo
+	blocks         *blockRepo
+	reports        *reportRepo
 }
 
 // NewAccountRepo erases from the given memory repositories, which must come from this package's constructors.
@@ -32,13 +34,14 @@ func NewAccountRepo(users mongorepo.IUserRepo, spaces mongorepo.ISpaceRepo, memb
 	chatSessions mongorepo.IChatSessionRepo, chatMessages mongorepo.IChatMessageRepo, connections mongorepo.IConnectionRepo,
 	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, challenges mongorepo.IChallengeRepo,
 	assistantUsage mongorepo.IAssistantUsageRepo,
-	commands mongorepo.IAssistantCommandRepo) mongorepo.IAccountRepo {
+	commands mongorepo.IAssistantCommandRepo, blocks mongorepo.IBlockRepo, reports mongorepo.IReportRepo) mongorepo.IAccountRepo {
 	return &accountRepo{users: users.(*userRepo), spaces: spaces.(*spaceRepo), memberships: memberships.(*membershipRepo),
 		entities: entities.(*entityRepo), ops: ops.(*opRepo), otps: otps.(*otpRepo), sessions: sessions.(*sessionRepo),
 		chatSessions: chatSessions.(*chatSessionRepo), chatMessages: chatMessages.(*chatMessageRepo), connections: connections.(*connectionRepo),
 		dms: dms.(*directMessageRepo), cheers: cheers.(*cheerRepo), challenges: challenges.(*challengeRepo),
 		assistantUsage: assistantUsage.(*assistantUsageRepo),
-		commands:       commands.(*assistantCommandRepo)}
+		commands:       commands.(*assistantCommandRepo),
+		blocks:         blocks.(*blockRepo), reports: reports.(*reportRepo)}
 }
 
 func (r *accountRepo) EraseSpace(_ context.Context, spaceID string) error {
@@ -89,6 +92,8 @@ func (r *accountRepo) EraseUser(_ context.Context, u *dao.User) error {
 	r.cheers.eraseUser(u.ID)
 	r.challenges.eraseUser(u.ID)
 	r.connections.eraseUser(u.ID)
+	r.blocks.eraseUser(u.ID)
+	r.reports.eraseUser(u.ID)
 
 	r.chatMessages.mu.Lock()
 	for k, m := range r.chatMessages.messages {

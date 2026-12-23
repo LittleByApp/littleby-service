@@ -33,6 +33,11 @@ type User struct {
 	// The account is locked until it is restored, and erased once DeleteAfter has passed.
 	DeletionRequestedAt *time.Time `bson:"deletionRequestedAt,omitempty"`
 	DeleteAfter         *time.Time `bson:"deleteAfter,omitempty"`
+	// SuspendedAt is set by hand in MongoDB after a report is upheld (docs/moderation-runbook.md). The account keeps its
+	// own habits but can't reach other people, and they no longer see it.
+	SuspendedAt *time.Time `bson:"suspendedAt,omitempty"`
+	// TermsAcceptedAt is when the user confirmed the minimum age and accepted the terms; nil until they do.
+	TermsAcceptedAt *time.Time `bson:"termsAcceptedAt,omitempty"`
 	// PushTokens are the Expo push tokens of the user's signed-in devices, newest last (at most
 	// constants.MaxPushTokensPerUser). A token belongs to one user at a time. Never returned by the API.
 	PushTokens []PushToken `bson:"pushTokens,omitempty"`
@@ -40,6 +45,12 @@ type User struct {
 
 // PendingDeletion reports whether the account is scheduled for deletion.
 func (u *User) PendingDeletion() bool { return u != nil && u.DeleteAfter != nil }
+
+// Suspended reports whether the account has lost access to the social features.
+func (u *User) Suspended() bool { return u != nil && u.SuspendedAt != nil }
+
+// Hidden reports whether other users must not see the account.
+func (u *User) Hidden() bool { return u.PendingDeletion() || u.Suspended() }
 
 // IsPeriodTrackerEnabled is the effective tracker setting: the explicit choice if set, else gender == female.
 func (u *User) IsPeriodTrackerEnabled() bool {

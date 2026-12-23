@@ -20,6 +20,9 @@ type SignUpReq struct {
 	Avatar *string `json:"avatar"`
 	// Gender is optional: absent or null means not provided, otherwise an id from pkg/enums/gender.
 	Gender *string `json:"gender"`
+	// AcceptTerms confirms the minimum age and the terms. It is optional for app versions from before it existed;
+	// their users are asked after signing in.
+	AcceptTerms *bool `json:"acceptTerms"`
 }
 
 // Validate trims and checks name and email and requires a phone; Normalize canonicalizes the phone.
@@ -41,6 +44,10 @@ func (r *SignUpReq) Validate() apperrors.IHttpError {
 		validation.Field(&r.Gender, rule("gender must be null or one of female, male, other, prefer_not_to_say", func(v any) bool {
 			g, _ := v.(*string)
 			return g == nil || gender.Valid(*g)
+		})),
+		validation.Field(&r.AcceptTerms, rule("you must confirm your age and accept the terms", func(v any) bool {
+			a, _ := v.(*bool)
+			return a == nil || *a
 		}))))
 }
 

@@ -51,6 +51,16 @@ func (r *chatMessageRepo) Insert(_ context.Context, msgs ...*dao.ChatMessage) er
 	return nil
 }
 
+func (r *chatMessageRepo) Get(_ context.Context, userID, id string) (*dao.ChatMessage, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	m, ok := r.messages[id]
+	if !ok || m.UserID != userID {
+		return nil, apperrors.ErrRepoNotFound
+	}
+	return cloneChatMessage(m), nil
+}
+
 func (r *chatMessageRepo) ListForSession(_ context.Context, sessionID string, beforeIdx, limit int) ([]dao.ChatMessage, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

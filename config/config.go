@@ -36,6 +36,8 @@ type Store struct {
 	Mailer   string // console | smtp
 	SMTPPort string
 	MailFrom string
+	// SupportEmail is told when a user reports something; empty turns the alert off (reports are still saved).
+	SupportEmail string
 
 	// DefaultTZ is the timezone assigned to new accounts until the app reports the device timezone.
 	DefaultTZ string
@@ -91,6 +93,7 @@ var envBindings = map[string]string{
 	"mail.kind":                  "MAILER",
 	"mail.smtpPort":              "SMTP_PORT",
 	"mail.from":                  "MAIL_FROM",
+	"mail.supportEmail":          "SUPPORT_EMAIL",
 	"account.defaultTimezone":    "DEFAULT_TIMEZONE",
 	"account.defaultCountryCode": "DEFAULT_COUNTRY_CODE",
 	"chat.dailyMessageCap":       "CHAT_DAILY_MESSAGE_CAP",
@@ -136,7 +139,8 @@ func NewConfig() (*Store, error) {
 		StoreKind: strings.ToLower(v.GetString("store.kind")), MongoDB: v.GetString("store.mongoDb"),
 		Issuer: v.GetString("auth.issuer"), OTPResendAfter: time.Duration(v.GetInt("auth.otpResendSeconds")) * time.Second,
 		Mailer: strings.ToLower(v.GetString("mail.kind")), SMTPPort: v.GetString("mail.smtpPort"), MailFrom: v.GetString("mail.from"),
-		DefaultTZ: v.GetString("account.defaultTimezone"), DefaultCountryCode: strings.TrimSpace(v.GetString("account.defaultCountryCode")),
+		SupportEmail: strings.TrimSpace(v.GetString("mail.supportEmail")),
+		DefaultTZ:    v.GetString("account.defaultTimezone"), DefaultCountryCode: strings.TrimSpace(v.GetString("account.defaultCountryCode")),
 		MongoURI: os.Getenv("MONGODB_URI"), AccessSecret: os.Getenv("ACCESS_TOKEN_SECRET"),
 		SMTPHost: os.Getenv("SMTP_HOST"), SMTPUser: os.Getenv("SMTP_USER"), SMTPPass: os.Getenv("SMTP_PASS"),
 		ReviewEmail: strings.ToLower(strings.TrimSpace(os.Getenv("REVIEW_LOGIN_EMAIL"))), ReviewCode: strings.TrimSpace(os.Getenv("REVIEW_LOGIN_CODE")),

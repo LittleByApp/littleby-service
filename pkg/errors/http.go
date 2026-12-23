@@ -19,6 +19,8 @@ const (
 	CodeInternal          = "internal"
 	// CodeAccountPendingDeletion: the account (or, for a viewer, the space owner's) is scheduled for deletion.
 	CodeAccountPendingDeletion = "account_pending_deletion"
+	// CodeAccountSuspended: the account can't use friends, messages, cheers or challenges.
+	CodeAccountSuspended = "account_suspended"
 	// CodeAccountNotFound: sign-in found no account for the email or phone.
 	CodeAccountNotFound = "account_not_found"
 )
@@ -97,6 +99,11 @@ func AccountPendingDeletionError(deleteAfter time.Time) IHttpError {
 	e := newErr(http.StatusForbidden, CodeAccountPendingDeletion, "this account is scheduled for deletion")
 	e.Details = map[string]any{"deleteAfter": deleteAfter.UTC().Format(time.RFC3339)}
 	return e
+}
+
+// AccountSuspendedError is the 403 a suspended account gets for anything that reaches another user.
+func AccountSuspendedError() IHttpError {
+	return newErr(http.StatusForbidden, CodeAccountSuspended, "your account can't use friends features")
 }
 
 // NotFoundError is a 404 error.

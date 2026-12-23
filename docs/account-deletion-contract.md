@@ -16,7 +16,7 @@ Shared by **bloom-health-service** (schedules, locks, restores and erases) and *
 4. The service also erases an overdue account at its next sign-in, so nobody can restore after the date even before the 10:00 run.
 
 ## Erase (service, `eraseAccount`)
-For an owner, the whole space first: habits, daily logs, workouts, settings, periods, sync history and every membership. Then the user: chats, refresh sessions, pending codes, memberships and the user document, last. Each step is idempotent.
+For an owner, the whole space first: habits, daily logs, workouts, settings, periods, sync history and every membership. Then the user: chats with Lily AI and with friends, friendships, cheers, challenges, blocks and reports on either side, refresh sessions, pending codes, memberships and the user document, last. Each step is idempotent.
 
 ## Secret
 `INTERNAL_API_SECRET` is a long random string, set in the service's Vercel env and in the worker's `/etc/bloom-worker/env`. Never commit or log it. Rotate it in both places together.

@@ -11,6 +11,7 @@ Use only these constructors. Codes are fixed by the contract:
 | `validation_failed` | 400 |
 | `unauthorized`, `token_expired` | 401 |
 | `forbidden` | 403 |
+| `account_suspended` | 403 |
 | `not_found` | 404 |
 | `conflict` | 409, with `details.server` |
 | `already_registered` | 409 |

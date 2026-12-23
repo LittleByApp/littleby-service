@@ -40,6 +40,8 @@ Both repos keep their own copy of this file and of the document shapes below. A 
 | `errorCode` | string | worker | set when `failed` |
 | `usage` | `{inputTokens, outputTokens}` | worker | |
 | `finishReason`, `latencyMs` | string, int | worker | |
+| `safety` | `{category, action}` | worker | the safety check's result, set when `succeeded`. `category`: `ok`, `self_harm`, `disordered_eating`, `sexual`, `violence`, `hate`, `dangerous`, `medical_dosage`. `action`: `shown` (the model's reply) or `replaced` (`content` is a fixed safe message). Absent on replies from before the check |
+| `safetyUsage` | `{inputTokens, outputTokens}` | worker | tokens the check used, not part of `usage` |
 | `createdAt`, `updatedAt` | date | both | |
 
 Clients see `running` as `pending`.
@@ -55,7 +57,8 @@ Created by the service at startup (`EnsureIndexes`) and documented in `ddl/mongo
 1. **Enqueue (service).** Compare-and-swap on the session: `{_id, userId, deletedAt: null, activeTurnId: null}` → set `activeTurnId = <new assistant id>`, `$inc nextIdx 2`. If no document matches, the session is missing (404) or a turn is in flight (409). Then insert the user message (`succeeded`) and the assistant message (`pending`, `attempt 0`, `runAt = now`). If the insert fails, clear `activeTurnId` (compare-and-swap on the same id).
 2. **Claim (worker).** `findOneAndUpdate({status: "pending", runAt: {$lte: now}}, sort {createdAt: 1})` → `status: running`, `$inc attempt`, `lockedUntil = now + timeout`. If the session is deleted, fail the message with `session_deleted`. Deleting a session erases its messages, so a turn in flight may find its message gone: the settle then matches nothing and the worker drops the result.
 3. **Settle (worker).** Every update filters `{_id, status: "running", attempt: <claimed attempt>}` so a stale worker cannot overwrite a newer attempt:
-   - success → `succeeded`, `content`, `usage`, `finishReason`, `latencyMs`;
+   - success, after the safety check → `succeeded`, `content`, `usage`, `finishReason`, `latencyMs`, `safety`, `safetyUsage`;
+   - the safety check failed or its answer was unreadable → handled like a retryable error, and with no attempts left `failed` with `safety_unavailable`. A reply that wasn't checked is never stored;
    - retryable error (network, 429, 5xx) with attempts left → `pending`, `runAt = now + backoff`;
    - otherwise → `failed` with `errorCode`.
    After a final status, clear the session's `activeTurnId` only if it still equals this message's `_id`.
@@ -67,6 +70,9 @@ Config, not a collection, in both repos (`chat.models[]`). The service validates
 | id | vendor | providerModelId | contextWindow |
 |---|---|---|---|
 | `groq-gpt-oss-120b` (default) | `groq` | `openai/gpt-oss-120b` | 131072 |
+
+## Safety check
+Before a reply is stored, the worker sends the user's last message and the reply to a second model on the same vendor, which only names a category. For anything but `ok` the reply is dropped, not stored anywhere, and `content` is a fixed message from the worker. `safety` lets violations be counted without reading chats.
 
 ## Privacy
 - Message content and titles are private user data: neither service logs them (both loggers redact `content`, `prompt`, `title`).

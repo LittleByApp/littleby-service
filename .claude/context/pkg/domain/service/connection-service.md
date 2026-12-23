@@ -9,7 +9,11 @@ Profile links, friend requests and friendships ("Friends" in the app).
 - Unknown, reset, malformed and pending-deletion links all return the same `errNoProfile` 404 (`byLink`).
 - One `dao.Connection` per pair (`pairKey`, unique). Asking someone who already asked you accepts it (mutual). A decline turns the record into a `declined` marker with `expiresAt` = now + `DeclinedRequestCooldown` (7 days); during it the requester gets 429 with `Retry-After`, and their view goes back to `relation: "none"`. The person who declined can still ask later; their request replaces the marker. An expired marker is deleted on the next request (the TTL index may not have run yet).
 - `Remove`: unfriending first deletes the pair's chat (`IDirectMessageRepo.DeletePair`) cheers (`ICheerRepo.DeletePair`) and challenges (`IChallengeRepo.DeletePair`), so a failure leaves them friends and a retry finishes it. Either side can unfriend; only the requester can withdraw a pending request (the addressee uses `Decline`); decline markers can't be removed here, or the cooldown could be skipped.
-- `List` drops users that are gone or pending deletion; `Profile` and `Accept` treat them as not found.
+- `disconnect` is the one cascade for `Remove` and `Block`.
+- Blocks are their own collection, not a connection status, because each side of a pair can block the other and there is only one connection per pair. `Block` needs an existing connection of any status (or an existing block, so a retry works), otherwise `errNoProfile`: ids must not be probeable. The block is saved before the connection is deleted.
+- `notBlocked` guards `ProfileByLink`, `SendRequest` and `Accept` in both directions and returns the same `errNoProfile` as a dead link, so nobody can tell they were blocked. DMs, cheers and challenges need no check of their own: blocking removes the connection they depend on.
+- `Blocks` lists hidden accounts too, so a block on someone who may come back can still be managed.
+- `List` drops users that are gone, pending deletion or suspended (`User.Hidden`); `Profile` and `Accept` treat them as not found.
 
 ## Gotchas
 - `setLinkCode` re-reads the user before saving because `IUserRepo.Save` replaces the whole document.

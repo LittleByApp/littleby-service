@@ -4,8 +4,8 @@ GOBIN       := $(shell go env GOPATH)/bin
 MOCKGEN     := $(GOBIN)/mockgen
 WIRE        := $(GOBIN)/wire
 
-SERVICE_IFACES   := IAuthService,IUserService,IHabitService,IDailyLogService,IWorkoutService,IPeriodService,ISettingsService,ISyncService,IStatsService,IProvisionService,IHealthService,IChatService,IConnectionService,IDMService,ICheerService,IChallengeService,IAssistantService
-MONGOREPO_IFACES := IUserRepo,ISpaceRepo,IMembershipRepo,IEntityRepo,IOpRepo,IOTPRepo,ISessionRepo,IAuthFailureRepo,IChatSessionRepo,IChatMessageRepo,IConnectionRepo,IDirectMessageRepo,ICheerRepo,IChallengeRepo,IAccountRepo,IAssistantUsageRepo,IAssistantCommandRepo
+SERVICE_IFACES   := IAuthService,IUserService,IHabitService,IDailyLogService,IWorkoutService,IPeriodService,ISettingsService,ISyncService,IStatsService,IProvisionService,IHealthService,IChatService,IConnectionService,IDMService,ICheerService,IChallengeService,IAssistantService,IReportService
+MONGOREPO_IFACES := IUserRepo,ISpaceRepo,IMembershipRepo,IEntityRepo,IOpRepo,IOTPRepo,ISessionRepo,IAuthFailureRepo,IChatSessionRepo,IChatMessageRepo,IConnectionRepo,IDirectMessageRepo,ICheerRepo,IChallengeRepo,IAccountRepo,IAssistantUsageRepo,IAssistantCommandRepo,IBlockRepo,IReportRepo
 DRIVER_IFACES    := IPinger,IMongoDB,IGoogleVerifier,IPushSender
 
 .PHONY: all build run wire install-tools mock-all mock-service mock-mongorepo mock-drivers mock-smtp vet test test-coverage tidy clean

@@ -154,6 +154,19 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("createdAt"), Options: options.Index().SetExpireAfterSeconds(int32(constants.CheerRetention.Seconds()))}); err != nil {
 		return err
 	}
+	// Blocks: one per blocker and blocked user, looked up from either side.
+	if err := idx(constants.CollBlocks,
+		mongo.IndexModel{Keys: asc("blockerId", "blockedId"), Options: options.Index().SetUnique(true)},
+		mongo.IndexModel{Keys: asc("blockedId")}); err != nil {
+		return err
+	}
+	// Reports: the daily cap, account erase from either side, and expiry of the copied text.
+	if err := idx(constants.CollReports,
+		mongo.IndexModel{Keys: asc("reporterId", "createdAt")},
+		mongo.IndexModel{Keys: asc("reportedUserId"), Options: options.Index().SetSparse(true)},
+		mongo.IndexModel{Keys: asc("expiresAt"), Options: options.Index().SetExpireAfterSeconds(0)}); err != nil {
+		return err
+	}
 	// The status/runAt/createdAt index serves bloom-health-task-worker's claim query.
 	if err := idx(constants.CollChatMessages,
 		mongo.IndexModel{Keys: asc("sessionId", "idx"), Options: options.Index().SetUnique(true)},
