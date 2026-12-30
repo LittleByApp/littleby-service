@@ -13,6 +13,11 @@ var Configs embed.FS
 //go:embed privacy-policy.md
 var PrivacyPolicy string
 
+// Terms is terms.md, a copy of the app's docs/terms.md, served at GET /terms.
+//
+//go:embed terms.md
+var Terms string
+
 // DeleteAccount is delete-account.md, the account-deletion page served at GET /delete-account (Google Play's
 // Data safety "delete account URL"). Keep it in line with the deletion section of privacy-policy.md.
 //

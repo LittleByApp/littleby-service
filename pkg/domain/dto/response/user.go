@@ -19,4 +19,6 @@ type UserResponse struct {
 	PeriodTrackerEnabled bool `json:"periodTrackerEnabled"`
 	// DeletionScheduledAt is when the account will be erased (RFC3339); null unless deletion was requested.
 	DeletionScheduledAt *string `json:"deletionScheduledAt"`
+	// TermsAccepted is false until the user confirms the minimum age and accepts the terms.
+	TermsAccepted bool `json:"termsAccepted"`
 }

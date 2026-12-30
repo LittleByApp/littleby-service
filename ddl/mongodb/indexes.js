@@ -89,3 +89,12 @@ d.cheers.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2592000 });
 d.challenges.createIndex({ "members.userId": 1, createdAt: -1 });
 d.challenges.createIndex({ pairKey: 1, status: 1 });
 d.challenges.createIndex({ endedAt: 1 }, { expireAfterSeconds: 2592000 });
+
+// Blocks between users: one per blocker and blocked user, looked up from either side.
+d.blocks.createIndex({ blockerId: 1, blockedId: 1 }, { unique: true });
+d.blocks.createIndex({ blockedId: 1 });
+
+// Content reports: daily cap per reporter, account erase from either side, and 90-day expiry of the copied text.
+d.contentReports.createIndex({ reporterId: 1, createdAt: 1 });
+d.contentReports.createIndex({ reportedUserId: 1 }, { sparse: true });
+d.contentReports.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });

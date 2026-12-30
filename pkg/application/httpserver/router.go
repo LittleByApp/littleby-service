@@ -34,6 +34,7 @@ func NewRouter() *gin.Engine {
 
 	r.GET("/health", publicrouter.HandleHealth)
 	r.GET("/privacy", publicrouter.HandleGetPrivacyPolicy)
+	r.GET("/terms", publicrouter.HandleGetTerms)
 	r.GET("/delete-account", publicrouter.HandleGetDeleteAccount)
 	r.GET("/u/:code", middleware.LimitProfilePage(), publicrouter.HandleGetPublicProfilePage)
 	r.GET("/.well-known/assetlinks.json", publicrouter.HandleGetAssetLinks)

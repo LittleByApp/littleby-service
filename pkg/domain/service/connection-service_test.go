@@ -27,16 +27,19 @@ type connMocks struct {
 	dms        *mongorepo.MockIDirectMessageRepo
 	cheers     *mongorepo.MockICheerRepo
 	challenges *mongorepo.MockIChallengeRepo
+	blocks     *mongorepo.MockIBlockRepo
 	clock      *clock.Fake
 }
 
 func createConnectionService(ctrl *gomock.Controller, setup func(m *connMocks)) IConnectionService {
 	m := &connMocks{users: mongorepo.NewMockIUserRepo(ctrl), conns: mongorepo.NewMockIConnectionRepo(ctrl),
-		stats: NewMockIStatsService(ctrl), dms: mongorepo.NewMockIDirectMessageRepo(ctrl), cheers: mongorepo.NewMockICheerRepo(ctrl), challenges: mongorepo.NewMockIChallengeRepo(ctrl), clock: clock.NewFake()}
+		stats: NewMockIStatsService(ctrl), dms: mongorepo.NewMockIDirectMessageRepo(ctrl), cheers: mongorepo.NewMockICheerRepo(ctrl), challenges: mongorepo.NewMockIChallengeRepo(ctrl),
+		blocks: mongorepo.NewMockIBlockRepo(ctrl), clock: clock.NewFake()}
 	if setup != nil {
 		setup(m)
 	}
-	return NewConnectionService(logger.NewDiscard(), &config.Store{PublicBaseURL: "https://bloom.test"}, m.users, m.conns, m.dms, m.cheers, m.challenges, m.stats, m.clock)
+	m.blocks.EXPECT().Between(gomock.Any(), gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	return NewConnectionService(logger.NewDiscard(), &config.Store{PublicBaseURL: "https://bloom.test"}, m.users, m.conns, m.dms, m.cheers, m.challenges, m.blocks, m.stats, m.clock)
 }
 
 const theirCode = "abcDEF123xyz"
@@ -151,4 +154,38 @@ func TestActivityIsOnlyForFriends(t *testing.T) {
 	})
 	_, herr := svc.Activity(context.Background(), actorWithRole(userrole.Owner), "u2")
 	require.Equal(t, 404, status(herr))
+}
+
+func TestBlockSavesTheBlockBeforeEndingTheFriendship(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pair := dao.PairKey("u1", "u2")
+	svc := createConnectionService(ctrl, func(m *connMocks) {
+		m.conns.EXPECT().ByPair(gomock.Any(), "u1", "u2").Return(&dao.Connection{ID: "c1", PairKey: pair, RequesterID: "u2", AddresseeID: "u1", Status: dao.ConnectionAccepted}, nil)
+		gomock.InOrder(
+			m.blocks.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, b *dao.Block) error {
+				require.Equal(t, "u1", b.BlockerID)
+				require.Equal(t, "u2", b.BlockedID)
+				return nil
+			}),
+			m.dms.EXPECT().DeletePair(gomock.Any(), pair).Return(nil),
+			m.cheers.EXPECT().DeletePair(gomock.Any(), pair).Return(nil),
+			m.challenges.EXPECT().DeletePair(gomock.Any(), pair).Return(nil),
+			m.conns.EXPECT().Delete(gomock.Any(), "c1", "u1").Return(nil),
+		)
+	})
+	require.Nil(t, svc.Block(context.Background(), actorWithRole(userrole.Owner), "u2"))
+}
+
+func TestBlockedLinkLooksUnknown(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	svc := createConnectionService(ctrl, func(m *connMocks) {
+		m.users.EXPECT().ByLinkCode(gomock.Any(), theirCode).Return(linkUser("u2"), nil).Times(2)
+		m.users.EXPECT().ByLinkCode(gomock.Any(), "AAAAAAAAAAAA").Return(nil, apperrors.ErrRepoNotFound)
+		m.blocks.EXPECT().Between(gomock.Any(), "u1", "u2").Return(true, nil).Times(2)
+	})
+	_, unknown := svc.ProfileByLink(context.Background(), actorWithRole(userrole.Owner), "AAAAAAAAAAAA")
+	_, view := svc.ProfileByLink(context.Background(), actorWithRole(userrole.Owner), theirCode)
+	_, ask := svc.SendRequest(context.Background(), actorWithRole(userrole.Owner), &request.SendConnectionReq{Code: theirCode})
+	require.Equal(t, unknown, view)
+	require.Equal(t, unknown, ask)
 }

@@ -22,6 +22,7 @@ type OTPChallenge struct {
 	PendingPhone  string    `bson:"pendingPhone,omitempty"`
 	PendingAvatar string    `bson:"pendingAvatar,omitempty"` // optional avatar id chosen at sign-up
 	PendingGender string    `bson:"pendingGender,omitempty"` // optional gender chosen at sign-up
+	PendingTerms  bool      `bson:"pendingTerms,omitempty"`  // age and terms accepted at sign-up
 	CodeHash      string    `bson:"codeHash"`
 	CreatedAt     time.Time `bson:"createdAt"`
 	ExpiresAt     time.Time `bson:"expiresAt"`

@@ -19,7 +19,7 @@ type IAccountRepo interface {
 	EraseSpace(ctx context.Context, spaceID string) error
 	// EraseUser deletes the user and everything tied to them: memberships, refresh sessions, pending codes mailed
 	// to their email, their chat sessions and messages, their friend requests and friendships, the conversations they are in
-	// (both sides' messages). Push tokens go with the user document.
+	// (both sides' messages), and blocks and reports they made or are the subject of. Push tokens go with the user document.
 	EraseUser(ctx context.Context, user *dao.User) error
 }
 
@@ -74,6 +74,8 @@ func (r *accountRepo) EraseUser(ctx context.Context, u *dao.User) error {
 		{constants.CollCheers, bson.D{{Key: "$or", Value: bson.A{bson.D{{Key: "from", Value: u.ID}}, bson.D{{Key: "to", Value: u.ID}}}}}},
 		{constants.CollChallenges, bson.D{{Key: "members.userId", Value: u.ID}}},
 		{constants.CollConnections, involving(u.ID)},
+		{constants.CollBlocks, bson.D{{Key: "$or", Value: bson.A{bson.D{{Key: "blockerId", Value: u.ID}}, bson.D{{Key: "blockedId", Value: u.ID}}}}}},
+		{constants.CollReports, bson.D{{Key: "$or", Value: bson.A{bson.D{{Key: "reporterId", Value: u.ID}}, bson.D{{Key: "reportedUserId", Value: u.ID}}}}}},
 		{constants.CollAssistantUsage, byUser},
 		{constants.CollAssistantCommands, byUser},
 		{constants.CollChatMessages, byUser},

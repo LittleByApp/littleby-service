@@ -65,6 +65,9 @@ func challengePushData(id string) map[string]string {
 }
 
 func (s *challengeService) Create(ctx context.Context, actor *bo.Actor, req *request.CreateChallengeReq) (*response.FriendChallengeResponse, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, herr
+	}
 	me := actor.User.ID
 	friend, pairKey, ok, err := acceptedFriend(ctx, s.users, s.connections, me, req.FriendID)
 	if err != nil {
@@ -144,6 +147,9 @@ func (s *challengeService) member(ctx context.Context, me, id string) (*dao.Chal
 }
 
 func (s *challengeService) Accept(ctx context.Context, actor *bo.Actor, req *request.AcceptChallengeReq) (*response.FriendChallengeResponse, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, herr
+	}
 	me := actor.User.ID
 	c, friend, herr := s.member(ctx, me, req.ID)
 	if herr != nil {
@@ -254,7 +260,7 @@ func (s *challengeService) List(ctx context.Context, actor *bo.Actor) (*response
 			continue
 		}
 		friend, err := s.users.ByID(ctx, other.UserID)
-		if apperrors.IsNotFound(err) || (err == nil && friend.PendingDeletion()) {
+		if apperrors.IsNotFound(err) || (err == nil && friend.Hidden()) {
 			continue
 		}
 		if err != nil {

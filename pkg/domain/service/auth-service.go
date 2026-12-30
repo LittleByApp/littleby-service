@@ -178,8 +178,10 @@ func (s *authService) cooldown(ctx context.Context, email string) (*dao.OTPChall
 	return nil, 0
 }
 
-// sendChallenge stores a new challenge for email, retires the previous one and mails the code.
-func (s *authService) sendChallenge(ctx context.Context, purpose, email, name, phone, avatarID, genderID string) (string, error) {
+// sendChallenge stores ch, whose Purpose, Email and Pending fields the caller has set, retires the previous challenge for
+// that email, mails the code and returns the challenge id.
+func (s *authService) sendChallenge(ctx context.Context, ch *dao.OTPChallenge) (string, error) {
+	purpose, email := ch.Purpose, ch.Email
 	id, err := randomToken()
 	if err != nil {
 		return "", err
@@ -195,8 +197,7 @@ func (s *authService) sendChallenge(ctx context.Context, purpose, email, name, p
 	}
 	prev, _ := s.otps.LatestByEmail(ctx, email)
 	now := s.clock.Now()
-	ch := &dao.OTPChallenge{ChallengeID: id, Purpose: purpose, Email: email, PendingName: name, PendingPhone: phone, PendingAvatar: avatarID, PendingGender: genderID,
-		CodeHash: s.otpHash(id, code), CreatedAt: now, ExpiresAt: now.Add(constants.OTPTTL)}
+	ch.ChallengeID, ch.CodeHash, ch.CreatedAt, ch.ExpiresAt = id, s.otpHash(id, code), now, now.Add(constants.OTPTTL)
 	if err := s.otps.Save(ctx, ch); err != nil {
 		return "", fmt.Errorf("save challenge: %w", err)
 	}
@@ -214,7 +215,7 @@ func (s *authService) sendChallenge(ctx context.Context, purpose, email, name, p
 	case dao.OTPPurposePhoneChange:
 		kind = smtp.OTPPhoneChange
 	}
-	subject, text, html := smtp.OTPEmail(kind, name, code, int(constants.OTPTTL.Minutes()))
+	subject, text, html := smtp.OTPEmail(kind, ch.PendingName, code, int(constants.OTPTTL.Minutes()))
 	if err := s.mailer.Send(ctx, email, subject, text, html); err != nil {
 		return "", fmt.Errorf("send mail: %w", err)
 	}
@@ -240,7 +241,8 @@ func (s *authService) RequestSignUp(ctx context.Context, req *request.SignUpReq)
 		return nil, apperrors.TooManyRequestsError("a code was just sent, please wait before requesting another",
 			strconv.Itoa(int(math.Ceil(wait.Seconds()))))
 	}
-	id, err := s.sendChallenge(ctx, dao.OTPPurposeSignUp, req.Email, req.Name, req.Phone, deref(req.Avatar), deref(req.Gender))
+	id, err := s.sendChallenge(ctx, &dao.OTPChallenge{Purpose: dao.OTPPurposeSignUp, Email: req.Email, PendingName: req.Name, PendingPhone: req.Phone,
+		PendingAvatar: deref(req.Avatar), PendingGender: deref(req.Gender), PendingTerms: req.AcceptTerms != nil && *req.AcceptTerms})
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "signup: could not issue code", err)
 	}
@@ -281,7 +283,7 @@ func (s *authService) RequestSignIn(ctx context.Context, req *request.SignInReq)
 	if cur, _ := s.cooldown(ctx, email); cur != nil && cur.Purpose == dao.OTPPurposeSignIn {
 		return &response.ChallengeResponse{Status: "sent", ChallengeID: cur.ChallengeID, MaskedEmail: masked}, nil // code already mailed
 	}
-	id, err := s.sendChallenge(ctx, dao.OTPPurposeSignIn, email, "", "", "", "")
+	id, err := s.sendChallenge(ctx, &dao.OTPChallenge{Purpose: dao.OTPPurposeSignIn, Email: email})
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "signin: could not issue code", err)
 	}
@@ -326,6 +328,15 @@ func (s *authService) VerifyOTP(ctx context.Context, req *request.OTPVerifyReq) 
 		if err != nil {
 			return nil, internalErr(s.log, ctx, "otp: account provisioning failed", err)
 		}
+		if ch.PendingTerms && u.TermsAcceptedAt == nil {
+			at := ch.CreatedAt.UTC()
+			u.TermsAcceptedAt = &at
+			// Not worth failing the sign-up: the app asks again when this isn't recorded.
+			if err := s.users.Save(ctx, u); err != nil {
+				u.TermsAcceptedAt = nil
+				s.log.Error(ctx, "otp: terms save failed", map[string]any{"err": err.Error()})
+			}
+		}
 	case dao.OTPPurposeSignIn:
 		u, err = s.users.ByEmail(ctx, ch.Email)
 		if apperrors.IsNotFound(err) {
@@ -356,7 +367,7 @@ func (s *authService) RequestPhoneChange(ctx context.Context, actor *bo.Actor, r
 	if cur, wait := s.cooldown(ctx, email); cur != nil {
 		return nil, apperrors.TooManyRequestsError("please wait before requesting another code", strconv.Itoa(int(wait.Seconds())+1))
 	}
-	id, err := s.sendChallenge(ctx, dao.OTPPurposePhoneChange, email, "", req.Phone, "", "")
+	id, err := s.sendChallenge(ctx, &dao.OTPChallenge{Purpose: dao.OTPPurposePhoneChange, Email: email, PendingPhone: req.Phone})
 	if err != nil {
 		return nil, internalErr(s.log, ctx, "phone change: could not issue code", err)
 	}

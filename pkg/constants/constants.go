@@ -79,6 +79,14 @@ const (
 	ChallengeEndedRetention = 30 * 24 * time.Hour
 	// MaxChallengesListed bounds GET /challenges.
 	MaxChallengesListed = 20
+	// ReportDailyCap is how many reports one user can send per UTC day.
+	ReportDailyCap = 20
+	// ReportRetention is how long a report and its copy of the reported text are kept.
+	ReportRetention = 90 * 24 * time.Hour
+	// MaxReportNoteChars is the longest note on a report, in runes.
+	MaxReportNoteChars = 500
+	// MaxReportedMessages is how many of a reported person's newest messages a report copies.
+	MaxReportedMessages = 10
 	// MaxAssistantActions caps the changes one spoken command can propose.
 	MaxAssistantActions = 10
 	// AssistantCommandWait is how long a command may stay unanswered; the worker claims nothing older.
@@ -135,6 +143,8 @@ const (
 	CollCheers         = "cheers"
 	CollChallenges     = "challenges"
 	CollAssistantUsage = "assistantUsage"
+	CollBlocks         = "blocks"
+	CollReports        = "contentReports"
 	// CollAssistantCommands is the queue shared with bloom-health-task-worker.
 	CollAssistantCommands = "assistantCommands"
 )

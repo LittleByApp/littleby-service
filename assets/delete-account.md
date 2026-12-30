@@ -1,6 +1,6 @@
 # Delete your LittleBy account
 
-_App: LittleBy · Developer: BloomHealth · Last updated: 7 November 2026_
+_App: LittleBy · Developer: BloomHealth · Last updated: 23 December 2026_
 
 You can delete your LittleBy account and all its data at any time.
 
@@ -25,6 +25,8 @@ Can't use the app? Email support.bloomhealth@gmail.com from the email address yo
 - Your workouts and step totals
 - Your period tracker data
 - Your Lily AI chats
+- Your friends, and your messages, cheers and challenges with them, for both sides
+- People you blocked, and reports you made or that are about you
 - Your sign-in sessions and any pending sign-in codes
 
 The copy of your data on your phone is erased when you sign out, which happens automatically when you delete your account.

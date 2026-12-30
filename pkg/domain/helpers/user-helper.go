@@ -20,5 +20,6 @@ func UserResponse(u *dao.User, m *dao.Membership, owner *dao.User) response.User
 	return response.UserResponse{ID: u.ID, Email: u.Email, Phone: u.Phone, DisplayName: u.DisplayName, Avatar: u.Avatar,
 		Timezone: u.Timezone, Theme: u.Theme, Role: string(m.Role), SharedSpaceID: m.SpaceID,
 		OwnerDisplayName: owner.DisplayName, OwnerAvatar: owner.Avatar,
-		Gender: u.Gender, PeriodTrackerEnabled: u.IsPeriodTrackerEnabled(), DeletionScheduledAt: scheduled}
+		Gender: u.Gender, PeriodTrackerEnabled: u.IsPeriodTrackerEnabled(), DeletionScheduledAt: scheduled,
+		TermsAccepted: u.TermsAcceptedAt != nil}
 }

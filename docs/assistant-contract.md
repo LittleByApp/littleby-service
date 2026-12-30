@@ -3,7 +3,7 @@
 The voice assistant is split across two services that share one MongoDB database, like chat (`chat-contract.md`):
 
 - **bloom-health-service** owns the REST API (`docs/api-contract.md`, "Voice assistant"), builds the prompt and tool list, queues the command and checks the model's answer. It never calls a model and holds no model API key.
-- **bloom-health-task-worker** claims commands, calls the model and stores the answer unchanged.
+- **bloom-health-task-worker** claims commands, calls the model, checks the answer for harmful content and stores it unchanged, or a fixed safe message in its place.
 
 Both repos keep an identical copy of this file. A change to a field or rule must land in both.
 
@@ -33,7 +33,9 @@ Both repos keep an identical copy of this file. A change to a field or rule must
 1. **Enqueue (service).** Insert `pending`, `attempt 0`, `runAt = now`. Answer `202` with the id.
 2. **Claim (worker).** `findOneAndUpdate({status: "pending", runAt: {$lte: now}, createdAt: {$gt: now - 30 s}}, sort {createdAt: 1})` → `running`, `$inc attempt`, `lockedUntil`.
 3. **Settle (worker).** Every update filters `{_id, status: "running", attempt}`:
-   - an answer → `succeeded`, `content`, `toolCalls`;
+   - an answer that passed the safety check → `succeeded`, `content`, `toolCalls`;
+   - an answer (or a command) the check found harmful → `succeeded`, a fixed safe `content`, no `toolCalls`;
+   - the check failed or its answer was unreadable → retried like a network error, otherwise `failed` with `safety_unavailable`;
    - network error, 429 or 5xx on the first attempt, with any `Retry-After` of 5 s or less → `pending`, `runAt` at least 1 s ahead;
    - otherwise → `failed` with `errorCode`.
 4. **Read (service).** The app polls. An unfinished command older than 30 s is reported `failed` (`expired`); nothing reaps it, the TTL removes it.

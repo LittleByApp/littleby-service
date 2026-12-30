@@ -19,6 +19,8 @@ import (
 // IChatMessageRepo persists chat messages.
 type IChatMessageRepo interface {
 	Insert(ctx context.Context, msgs ...*dao.ChatMessage) error
+	// Get returns userID's message, or not found.
+	Get(ctx context.Context, userID, id string) (*dao.ChatMessage, error)
 	// ListForSession returns up to limit messages with Idx < beforeIdx (all when beforeIdx <= 0),
 	// newest first.
 	ListForSession(ctx context.Context, sessionID string, beforeIdx, limit int) ([]dao.ChatMessage, error)
@@ -51,6 +53,14 @@ func (r *chatMessageRepo) Insert(ctx context.Context, msgs ...*dao.ChatMessage) 
 		return apperrors.ErrRepoConflict
 	}
 	return err
+}
+
+func (r *chatMessageRepo) Get(ctx context.Context, userID, id string) (*dao.ChatMessage, error) {
+	var m dao.ChatMessage
+	if err := r.coll().FindOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "userId", Value: userID}}).Decode(&m); err != nil {
+		return nil, mapErr(err)
+	}
+	return &m, nil
 }
 
 func (r *chatMessageRepo) ListForSession(ctx context.Context, sessionID string, beforeIdx, limit int) ([]dao.ChatMessage, error) {

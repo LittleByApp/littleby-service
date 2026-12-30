@@ -31,6 +31,8 @@ type Repositories struct {
 	Accounts       mongorepo.IAccountRepo
 	AssistantUsage mongorepo.IAssistantUsageRepo
 	Commands       mongorepo.IAssistantCommandRepo
+	Blocks         mongorepo.IBlockRepo
+	Reports        mongorepo.IReportRepo
 	Pinger         drivers.IPinger
 }
 
@@ -39,9 +41,10 @@ func NewMemoryRepositories() *Repositories {
 	r := &Repositories{Users: memory.NewUserRepo(), Spaces: memory.NewSpaceRepo(), Memberships: memory.NewMembershipRepo(),
 		Entities: memory.NewEntityRepo(), Ops: memory.NewOpRepo(), OTPs: memory.NewOTPRepo(), Sessions: memory.NewSessionRepo(), AuthFailures: memory.NewAuthFailureRepo(),
 		ChatSessions: memory.NewChatSessionRepo(), ChatMessages: memory.NewChatMessageRepo(), Connections: memory.NewConnectionRepo(),
-		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), AssistantUsage: memory.NewAssistantUsageRepo(), Commands: memory.NewAssistantCommandRepo(), Pinger: memory.Pinger{}}
+		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), AssistantUsage: memory.NewAssistantUsageRepo(), Commands: memory.NewAssistantCommandRepo(),
+		Blocks: memory.NewBlockRepo(), Reports: memory.NewReportRepo(), Pinger: memory.Pinger{}}
 	r.Accounts = memory.NewAccountRepo(r.Users, r.Spaces, r.Memberships, r.Entities, r.Ops, r.OTPs, r.Sessions, r.ChatSessions, r.ChatMessages,
-		r.Connections, r.DMs, r.Cheers, r.Challenges, r.AssistantUsage, r.Commands)
+		r.Connections, r.DMs, r.Cheers, r.Challenges, r.AssistantUsage, r.Commands, r.Blocks, r.Reports)
 	return r
 }
 
@@ -89,6 +92,8 @@ func NewRepositories(cfg *config.Store, log logger.ILogger) (*Repositories, func
 		Accounts:       mongorepo.NewAccountRepo(db, log),
 		AssistantUsage: mongorepo.NewAssistantUsageRepo(db, log),
 		Commands:       mongorepo.NewAssistantCommandRepo(db, log),
+		Blocks:         mongorepo.NewBlockRepo(db, log),
+		Reports:        mongorepo.NewReportRepo(db, log),
 		Pinger:         db,
 	}, cleanup, nil
 }

@@ -24,6 +24,7 @@ Access: public = no token; both = any member; owner = `RequireOwner`.
 | `GET /health`, `GET /v1/health` | public | Health | [health.md](health.md) |
 | `GET /privacy` | public | — | [privacy.md](privacy.md) |
 | `GET /delete-account` | public | — | [privacy.md](privacy.md) |
+| `GET /terms` | public | — | [safety.md](safety.md) |
 | `GET /u/:code` | public (per-IP limit) | Connection | [friends.md](friends.md) |
 | `GET /.well-known/assetlinks.json` | public | — | [friends.md](friends.md) |
 | `POST /v1/auth/signup/request` | public | Auth | [auth.md](auth.md) |
@@ -36,6 +37,11 @@ Access: public = no token; both = any member; owner = `RequireOwner`.
 | `PATCH /v1/me` | both | User | [me.md](me.md) |
 | `DELETE /v1/me` | both | User | [me.md](me.md) |
 | `POST /v1/me/restore` | both | User | [me.md](me.md) |
+| `POST /v1/me/accept-terms` | both | User | [safety.md](safety.md) |
+| `GET /v1/blocks` | both | Connection | [safety.md](safety.md) |
+| `PUT /v1/blocks/:userId` | both | Connection | [safety.md](safety.md) |
+| `DELETE /v1/blocks/:userId` | both | Connection | [safety.md](safety.md) |
+| `POST /v1/reports` | both | Report | [safety.md](safety.md) |
 | `POST /internal/accounts/purge-deleted` | `INTERNAL_API_SECRET` | User | [me.md](me.md); called by bloom-health-task-worker daily at 10:00 IST |
 | `GET /v1/settings` | both | Settings | [settings.md](settings.md) |
 | `PATCH /v1/settings` | owner | Settings | [settings.md](settings.md) |

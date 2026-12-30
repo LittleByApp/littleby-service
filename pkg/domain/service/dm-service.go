@@ -108,7 +108,7 @@ func (s *dmService) Threads(ctx context.Context, actor *bo.Actor) (*response.DMT
 		if err != nil {
 			return nil, internalErr(s.log, ctx, "dm: user lookup failed", err)
 		}
-		if u.PendingDeletion() {
+		if u.Hidden() {
 			continue
 		}
 		item := response.DMThreadResponse{Friend: helpers.PublicProfileResponse(u, nil), Unread: unread(t, me)}
@@ -197,6 +197,9 @@ func (s *dmService) sameSend(ctx context.Context, id, me, pairKey string) (*dao.
 }
 
 func (s *dmService) Send(ctx context.Context, actor *bo.Actor, req *request.SendDMReq) (*response.DMResponse, bool, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, false, herr
+	}
 	me := actor.User.ID
 	friend, pairKey, herr := s.friend(ctx, me, req.FriendID)
 	if herr != nil {

@@ -46,6 +46,9 @@ func NewCheerService(log logger.ILogger, users mongorepo.IUserRepo, connections 
 }
 
 func (s *cheerService) Send(ctx context.Context, actor *bo.Actor, req *request.SendCheerReq) (*response.CheerSentResponse, apperrors.IHttpError) {
+	if herr := requireSocial(actor); herr != nil {
+		return nil, herr
+	}
 	me := actor.User.ID
 	friend, pairKey, ok, err := acceptedFriend(ctx, s.users, s.connections, me, req.FriendID)
 	if err != nil {
@@ -102,7 +105,7 @@ func (s *cheerService) Received(ctx context.Context, actor *bo.Actor) (*response
 			if err != nil && !apperrors.IsNotFound(err) {
 				return nil, internalErr(s.log, ctx, "cheer: user lookup failed", err)
 			}
-			if u != nil && u.PendingDeletion() {
+			if u != nil && u.Hidden() {
 				u = nil
 			}
 			senders[c.From] = u
